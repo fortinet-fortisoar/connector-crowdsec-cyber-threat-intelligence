@@ -1,13 +1,17 @@
+"""
+Copyright start
+MIT License
+Copyright (c) 2026 Fortinet Inc
+Copyright end
+"""
+
 from connectors.core.connector import ConnectorError, get_logger
 import requests
 import ipaddress
 import re
+from .constants import DEFAULT_SERVICE_BASE_URL, DEFAULT_CTI_BASE_URL
 
-logger = get_logger('crowdsec')
-
-# Default URLs (fallback if not configured)
-DEFAULT_SERVICE_BASE_URL = "https://admin.api.crowdsec.net/v1"
-DEFAULT_CTI_BASE_URL = "https://cti.api.crowdsec.net/v2"
+logger = get_logger('crowdsec-cyber-threat-intelligence')
 
 
 class CrowdSecClient:
@@ -39,7 +43,7 @@ class CrowdSecClient:
         """Check if operation requires Service API key"""
         service_operations = [
             'list_blocklists', 'create_blocklist', 'get_blocklist', 'delete_blocklist',
-            'update_blocklist','add_ips_to_blocklist', 'delete_ips_from_blocklist',
+            'update_blocklist', 'add_ips_to_blocklist', 'delete_ips_from_blocklist',
             'bulk_overwrite_blocklist_ips', 'get_blocklist_ips', 'list_allowlists', 'create_allowlist',
             'get_allowlist_items', 'add_items_to_allowlist', 'get_specific_allowlist_item',
             'update_allowlist', 'delete_allowlist_item',
@@ -82,16 +86,22 @@ class CrowdSecClient:
                 return {"status": "accepted", "message": "Request accepted, processing in background"}
             elif response.status_code == 400:
                 error_msg = self._extract_error_message(response)
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError(f"Bad Request: {error_msg}")
             elif response.status_code == 401:
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError("Authentication failed - check API key")
             elif response.status_code == 403:
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError("Access forbidden - insufficient permissions")
             elif response.status_code == 404:
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError("Resource not found")
             elif response.status_code == 429:
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError("Rate limit exceeded - please try again later")
             elif response.status_code >= 500:
+                logger.error(f"Request failed | Status: {response.status_code} | Response: {response.text}")
                 raise ConnectorError(f"Server error: {response.status_code}")
             else:
                 error_msg = self._extract_error_message(response)
@@ -216,7 +226,8 @@ def batch_get_ip_reputation(config, params):
     headers = {"x-api-key": client.cti_api_key, "Accept": "application/json"}
     params_dict = {"ips": ",".join(ips)}
 
-    return client.make_request("GET", url, headers=headers, params=params_dict, operation_name="batch_get_ip_reputation")
+    return client.make_request("GET", url, headers=headers, params=params_dict,
+                               operation_name="batch_get_ip_reputation")
 
 
 def get_malevolent_ips(config, params):
